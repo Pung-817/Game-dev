@@ -1,0 +1,1374 @@
+CTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>德州扑克练习分析器 - 专业的扑克训练平台</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/v4-shims.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#1B5E20',
+                        secondary: '#827717',
+                        accent: '#FF8F00',
+                        pokerGreen: '#0D47A1',
+                        pokerRed: '#D32F2F',
+                        pokerBlue: '#1976D2',
+                        pokerYellow: '#FBC02D',
+                        pokerBlack: '#212121'
+                    },
+                    fontFamily: {
+                        inter: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            }
+            .poker-table {
+                background: linear-gradient(135deg, #1B5E20 0%, #2E7D32 100%);
+                border-radius: 20px;
+                box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.3);
+            }
+            .card-hover {
+                transition: all 0.3s ease;
+                transform: translateY(-2px);
+                filter: brightness(1.1);
+            }
+            .chip-stack {
+                position: relative;
+                display: inline-block;
+            }
+            .chip-stack .chip {
+                position: absolute;
+                transition: all 0.3s ease;
+            }
+            .chip-stack:hover .chip {
+                transform: translateY(-5px);
+            }
+            .fade-in {
+                animation: fadeIn 0.5s ease-in-out;
+            }
+            @keyframes fadeIn {
+                from { opacity: 0; transform: translateY(20px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .slide-in {
+                animation: slideIn 0.3s ease-in-out;
+            }
+            @keyframes slideIn {
+                from { opacity: 0; transform: translateX(-20px); }
+                to { opacity: 1; transform: translateX(0); }
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50 to-green-50 font-inter">
+    <!-- 顶部导航 -->
+    <nav class="bg-white/90 backdrop-blur-md shadow-lg sticky top-0 z-50 border-b border-green-100">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-gradient-to-r from-green-600 to-blue-600 rounded-lg flex items-center justify-center">
+                        <i class="fas fa-play-card text-white text-lg"></i>
+                    </div>
+                    <h1 class="text-xl font-bold text-gray-800">德州扑克 <span class="text-green-600">分析器</span></h1>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="rulesBtn" class="px-4 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-colors duration-200">
+                        <i class="fas fa-question-circle mr-2"></i>游戏规则
+                    </button>
+                    <button id="strategyBtn" class="px-4 py-2 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-colors duration-200">
+                        <i class="fas fa-brain mr-2"></i>策略指导
+                    </button>
+                    <button id="settingsBtn" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors duration-200">
+                        <i class="fas fa-cog mr-2"></i>设置
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主游戏区域 -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- 游戏状态面板 -->
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
+            <!-- 玩家信息和控制 -->
+            <div class="lg:col-span-1 space-y-4">
+                <!-- 玩家信息 -->
+                <div class="bg-white rounded-xl shadow-lg p-6 card-shadow">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">玩家信息</h3>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between p-3 bg-green-50 rounded-lg">
+                            <span class="text-green-700">当前筹码</span>
+                            <span class="font-bold text-green-800" id="playerChips">10,000</span>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-blue-50 rounded-lg">
+                            <span class="text-blue-700">本局投入</span>
+                            <span class="font-bold text-blue-800" id="currentBet">0</span>
+                        </div>
+                        <div class="flex items-center justify-between p-3 bg-yellow-50 rounded-lg">
+                            <span class="text-yellow-700">胜率估算</span>
+                            <span class="font-bold text-yellow-800" id="winProbability">0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 游戏控制 -->
+                <div class="bg-white rounded-xl shadow-lg p-6 card-shadow">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">游戏控制</h3>
+                    <div class="space-y-4">
+                        <div class="text-center">
+                            <div id="gamePhase" class="text-lg font-semibold text-gray-800 mb-2">游戏阶段: 准备阶段</div>
+                            <div id="gameStatus" class="text-sm text-gray-600">点击开始游戏</div>
+                        </div>
+                        
+                        <button id="startBtn" class="w-full py-3 bg-gradient-to-r from-green-500 to-blue-500 text-white rounded-lg hover:from-green-600 hover:to-blue-600 transition-all duration-200 transform hover:scale-105">
+                            <i class="fas fa-play mr-2"></i>开始游戏
+                        </button>
+                        
+                        <div class="grid grid-cols-2 gap-2">
+                            <button id="foldBtn" class="py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                <i class="fas fa-hand-paper mr-1"></i>弃牌
+                            </button>
+                            <button id="checkBtn" class="py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                <i class="fas fa-check mr-1"></i>过牌
+                            </button>
+                            <button id="callBtn" class="py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                <i class="fas fa-hand-holding-usd mr-1"></i>跟注
+                            </button>
+                            <button id="raiseBtn" class="py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                                <i class="fas fa-arrow-up mr-1"></i>加注
+                            </button>
+                        </div>
+                        
+                        <div id="betControls" class="hidden space-y-2">
+                            <div class="flex items-center space-x-2">
+                                <input type="number" id="betAmount" class="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="下注金额" min="1">
+                                <button id="betBtn" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-colors duration-200">
+                                    确认
+                                </button>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button id="betHalfBtn" class="flex-1 py-1 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors duration-200">1/2</button>
+                                <button id="betFullBtn" class="flex-1 py-1 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors duration-200">全下</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 概率分析 -->
+                <div class="bg-white rounded-xl shadow-lg p-6 card-shadow">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4">概率分析</h3>
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-600">成牌概率</span>
+                            <span class="font-bold text-green-600" id="hitProbability">0%</span>
+                        </div>
+                        <div class="w-full bg-gray-200 rounded-full h-2">
+                            <div id="hitProgress" class="bg-green-600 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        
+                        <div class="flex items-center justify-between">
+                            <span class="text-gray-600">对手范围</span>
+                            <span class="font-bold text-blue-600" id="opponentRange">未知</span>
+                        </div>
+                        
+                        <div class="text-sm text-gray-500 mt-4">
+                            <div class="mb-2">推荐行动: <span id="recommendedAction" class="font-medium text-gray-700">等待游戏开始</span></div>
+                            <div class="text-xs">基于当前牌面和对手行为分析</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 主游戏区域 -->
+            <div class="lg:col-span-3">
+                <div class="bg-white rounded-xl shadow-xl p-6 card-shadow">
+                    <div class="relative">
+                        <!-- 德州扑克桌面 -->
+                        <div class="poker-table relative w-full h-[500px] flex flex-col items-center justify-center overflow-hidden">
+                            <!-- 桌面装饰 -->
+                            <div class="absolute inset-0 opacity-10">
+                                <div class="absolute top-10 left-10 w-20 h-20 border-2 border-white rounded-full"></div>
+                                <div class="absolute top-10 right-10 w-16 h-16 border-2 border-white rounded-full"></div>
+                                <div class="absolute bottom-10 left-10 w-16 h-16 border-2 border-white rounded-full"></div>
+                                <div class="absolute bottom-10 right-10 w-20 h-20 border-2 border-white rounded-full"></div>
+                            </div>
+                            
+                            <!-- 底池区域 -->
+                            <div class="absolute top-8 left-1/2 transform -translate-x-1/2 text-center">
+                                <div class="text-white text-sm mb-2">底池</div>
+                                <div class="text-2xl font-bold text-yellow-300" id="potAmount">0</div>
+                                <div class="flex justify-center mt-2" id="potChips">
+                                    <!-- 筹码将在这里动态生成 -->
+                                </div>
+                            </div>
+                            
+                            <!-- 公共牌区域 -->
+                            <div class="text-center mb-8">
+                                <div class="text-white text-sm mb-3">公共牌</div>
+                                <div class="flex space-x-3" id="communityCards">
+                                    <!-- 公共牌将在这里动态生成 -->
+                                    <div class="w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm">等待翻牌</div>
+                                    <div class="w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm">等待翻牌</div>
+                                    <div class="w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm">等待翻牌</div>
+                                    <div class="w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm">等待转牌</div>
+                                    <div class="w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm">等待河牌</div>
+                                </div>
+                            </div>
+                            
+                            <!-- 玩家底牌 -->
+                            <div class="text-center mb-8">
+                                <div class="text-white text-sm mb-3">你的底牌</div>
+                                <div class="flex space-x-3" id="playerCards">
+                                    <!-- 玩家底牌将在这里动态生成 -->
+                                    <div class="w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm">等待发牌</div>
+                                    <div class="w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm">等待发牌</div>
+                                </div>
+                                <div class="text-white text-sm mt-3" id="playerHandRank">牌型: 无</div>
+                            </div>
+                            
+                            <!-- 对手区域 -->
+                            <div class="absolute top-1/2 left-8 transform -translate-y-1/2">
+                                <div class="text-white text-sm mb-2">对手1</div>
+                                <div class="flex space-x-1" id="opponent1Cards">
+                                    <div class="w-12 h-16 bg-gray-600 rounded-lg"></div>
+                                    <div class="w-12 h-16 bg-gray-600 rounded-lg"></div>
+                                </div>
+                                <div class="text-white text-xs mt-2" id="opponent1Status">等待行动</div>
+                            </div>
+                            
+                            <div class="absolute top-1/2 right-8 transform -translate-y-1/2">
+                                <div class="text-white text-sm mb-2">对手2</div>
+                                <div class="flex space-x-1" id="opponent2Cards">
+                                    <div class="w-12 h-16 bg-gray-600 rounded-lg"></div>
+                                    <div class="w-12 h-16 bg-gray-600 rounded-lg"></div>
+                                </div>
+                                <div class="text-white text-xs mt-2" id="opponent2Status">等待行动</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 分析和统计区域 -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- 牌型分析图表 -->
+            <div class="bg-white rounded-xl shadow-lg p-6 card-shadow">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">牌型概率分布</h3>
+                <div class="h-64">
+                    <canvas id="handRankChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="bg-white rounded-xl shadow-lg p-6 card-shadow">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">游戏历史记录</h3>
+                <div class="max-h-64 overflow-y-auto" id="gameHistory">
+                    <div class="text-gray-500 text-center py-8">暂无游戏记录</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- 规则模态框 -->
+    <div id="rulesModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[80vh] overflow-y-auto p-6 m-4">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-gray-800">德州扑克游戏规则</h2>
+                <button id="closeRulesBtn" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-6 text-gray-700">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">基本规则</h3>
+                    <ul class="list-disc list-inside space-y-2">
+                        <li>游戏使用标准52张扑克牌，不含大小王</li>
+                        <li>每位玩家发2张底牌，然后依次发5张公共牌</li>
+                        <li>玩家需要用自己的2张底牌和5张公共牌中的任意5张组成最强牌型</li>
+                        <li>游戏分为四个阶段：底牌前、翻牌、转牌、河牌</li>
+                        <li>每个阶段都有下注轮，玩家可以选择弃牌、过牌、跟注或加注</li>
+                    </ul>
+                </div>
+                
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">牌型大小（从大到小）</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-red-500 rounded-full flex items-center justify-center text-white font-bold">1</div>
+                            <div>
+                                <div class="font-medium">皇家同花顺</div>
+                                <div class="text-sm text-gray-600">同花色的10, J, Q, K, A</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-orange-500 rounded-full flex items-center justify-center text-white font-bold">2</div>
+                            <div>
+                                <div class="font-medium">同花顺</div>
+                                <div class="text-sm text-gray-600">同花色的连续5张牌</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-yellow-500 rounded-full flex items-center justify-center text-white font-bold">3</div>
+                            <div>
+                                <div class="font-medium">四条</div>
+                                <div class="text-sm text-gray-600">四张相同点数的牌</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center text-white font-bold">4</div>
+                            <div>
+                                <div class="font-medium">葫芦</div>
+                                <div class="text-sm text-gray-600">三张相同点数 + 一对</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-bold">5</div>
+                            <div>
+                                <div class="font-medium">同花</div>
+                                <div class="text-sm text-gray-600">五张同花色但不连续的牌</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-purple-500 rounded-full flex items-center justify-center text-white font-bold">6</div>
+                            <div>
+                                <div class="font-medium">顺子</div>
+                                <div class="text-sm text-gray-600">五张连续但不同花色的牌</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-pink-500 rounded-full flex items-center justify-center text-white font-bold">7</div>
+                            <div>
+                                <div class="font-medium">三条</div>
+                                <div class="text-sm text-gray-600">三张相同点数的牌</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-indigo-500 rounded-full flex items-center justify-center text-white font-bold">8</div>
+                            <div>
+                                <div class="font-medium">两对</div>
+                                <div class="text-sm text-gray-600">两个不同的对子</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-teal-500 rounded-full flex items-center justify-center text-white font-bold">9</div>
+                            <div>
+                                <div class="font-medium">一对</div>
+                                <div class="text-sm text-gray-600">两张相同点数的牌</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="w-8 h-8 bg-gray-500 rounded-full flex items-center justify-center text-white font-bold">10</div>
+                            <div>
+                                <div class="font-medium">高牌</div>
+                                <div class="text-sm text-gray-600">不符合以上任何牌型的牌</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">下注规则</h3>
+                    <ul class="list-disc list-inside space-y-2">
+                        <li><strong>弃牌(Fold)</strong>: 放弃当前手牌，退出本局游戏</li>
+                        <li><strong>过牌(Check)</strong>: 不下注，将行动权交给下一位玩家</li>
+                        <li><strong>跟注(Call)</strong>: 下注与前一位玩家相同的金额</li>
+                        <li><strong>加注(Raise)</strong>: 下注比前一位玩家更多的金额</li>
+                        <li><strong>全下(All-in)</strong>: 下注所有剩余筹码</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 策略指导模态框 -->
+    <div id="strategyModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl shadow-xl max-w-4xl w-full max-h-[80vh] overflow-y-auto p-6 m-4">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-2xl font-bold text-gray-800">德州扑克策略指导</h2>
+                <button id="closeStrategyBtn" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-6 text-gray-700">
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">基本策略原则</h3>
+                    <div class="space-y-3">
+                        <div class="p-4 bg-blue-50 rounded-lg">
+                            <h4 class="font-medium text-blue-800 mb-2">1. 起手牌选择</h4>
+                            <p class="text-sm text-blue-700">根据位置选择合适的起手牌，位置越靠后可以玩更多牌。前位玩家应该只玩强牌，后位玩家可以玩更多投机牌。</p>
+                        </div>
+                        <div class="p-4 bg-green-50 rounded-lg">
+                            <h4 class="font-medium text-green-800 mb-2">2. 位置优势</h4>
+                            <p class="text-sm text-green-700">总是考虑你的位置，位置越靠后越有优势。后位玩家可以看到其他玩家的行动后再做决定。</p>
+                        </div>
+                        <div class="p-4 bg-yellow-50 rounded-lg">
+                            <h4 class="font-medium text-yellow-800 mb-2">3. 概率计算</h4>
+                            <p class="text-sm text-yellow-700">使用"四二法则"快速估算听牌概率：转牌阶段补牌数×4%，河牌阶段补牌数×2%。</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">各阶段策略</h3>
+                    <div class="space-y-4">
+                        <div class="border-l-4 border-red-500 pl-4">
+                            <h4 class="font-medium text-red-800">底牌前(Pre-flop)</h4>
+                            <ul class="text-sm text-gray-600 mt-2 space-y-1">
+                                <li>强牌(如AA, KK, AK)应该加注，建立大底池</li>
+                                <li>中等牌(如TT, AJ)可以跟注或根据位置决定是否加注</li>
+                                <li>弱牌应该弃牌，避免投入过多筹码</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="border-l-4 border-orange-500 pl-4">
+                            <h4 class="font-medium text-orange-800">翻牌(Flop)</h4>
+                            <ul class="text-sm text-gray-600 mt-2 space-y-1">
+                                <li>击中强牌时应该持续下注</li>
+                                <li>听牌时考虑底池赔率是否值得跟注</li>
+                                <li>未击中时考虑是否应该弃牌或诈唬</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="border-l-4 border-yellow-500 pl-4">
+                            <h4 class="font-medium text-yellow-800">转牌(Turn)</h4>
+                            <ul class="text-sm text-gray-600 mt-2 space-y-1">
+                                <li>评估对手的范围和自己的胜率</li>
+                                <li>考虑是否应该继续下注或转为防守</li>
+                                <li>注意对手的下注模式，寻找破绽</li>
+                            </ul>
+                        </div>
+                        
+                        <div class="border-l-4 border-green-500 pl-4">
+                            <h4 class="font-medium text-green-800">河牌(River)</h4>
+                            <ul class="text-sm text-gray-600 mt-2 space-y-1">
+                                <li>做最终的牌力评估</li>
+                                <li>考虑是否应该价值下注或诈唬</li>
+                                <li>注意底池赔率和对手的可能手牌</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-800 mb-3">高级策略</h3>
+                    <div class="space-y-3">
+                        <div class="p-3 bg-purple-50 rounded-lg">
+                            <h4 class="font-medium text-purple-800">GTO策略</h4>
+                            <p class="text-sm text-purple-700">博弈论最优策略，通过平衡价值下注和诈唬来防止对手剥削。</p>
+                        </div>
+                        <div class="p-3 bg-indigo-50 rounded-lg">
+                            <h4 class="font-medium text-indigo-800">剥削策略</h4>
+                            <p class="text-sm text-indigo-700">针对对手的特定漏洞进行攻击，最大化短期收益。</p>
+                        </div>
+                        <div class="p-3 bg-pink-50 rounded-lg">
+                            <h4 class="font-medium text-pink-800">位置游戏</h4>
+                            <p class="text-sm text-pink-700">利用位置优势进行更激进的游戏和更准确的决策。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 设置模态框 -->
+    <div id="settingsModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 m-4">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-xl font-bold text-gray-800">游戏设置</h2>
+                <button id="closeSettingsBtn" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">对手数量</label>
+                    <select id="opponentCount" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="1">1个对手</option>
+                        <option value="2" selected>2个对手</option>
+                        <option value="3">3个对手</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">初始筹码</label>
+                    <select id="startingChips" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="5000">5,000</option>
+                        <option value="10000" selected>10,000</option>
+                        <option value="20000">20,000</option>
+                    </select>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">盲注级别</label>
+                    <select id="blindLevel" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="10/20">10/20</option>
+                        <option value="25/50" selected>25/50</option>
+                        <option value="50/100">50/100</option>
+                    </select>
+                </div>
+                
+                <div class="space-y-3">
+                    <div class="flex items-center">
+                        <input type="checkbox" id="soundEnabled" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                        <label for="soundEnabled" class="ml-2 text-sm text-gray-700">启用音效</label>
+                    </div>
+                    
+                    <div class="flex items-center">
+                        <input type="checkbox" id="autoCalculate" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                        <label for="autoCalculate" class="ml-2 text-sm text-gray-700">自动计算概率</label>
+                    </div>
+                    
+                    <div class="flex items-center">
+                        <input type="checkbox" id="showRecommendations" class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" checked>
+                        <label for="showRecommendations" class="ml-2 text-sm text-gray-700">显示推荐行动</label>
+                    </div>
+                </div>
+                
+                <button id="saveSettingsBtn" class="w-full py-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:from-blue-600 hover:to-purple-700 transition-all duration-200">
+                    保存设置
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 游戏脚本 -->
+    <script>
+        // 德州扑克游戏管理类
+        class TexasHoldemGame {
+            constructor() {
+                this.currentPhase = 'pre-flop'; // pre-flop, flop, turn, river, showdown
+                this.playerChips = 10000;
+                this.currentBet = 0;
+                this.pot = 0;
+                this.players = [];
+                this.currentPlayer = 0;
+                this.communityCards = [];
+                this.deck = [];
+                this.gameStarted = false;
+                this.settings = {
+                    opponentCount: 2,
+                    startingChips: 10000,
+                    blindLevel: '25/50',
+                    soundEnabled: true,
+                    autoCalculate: true,
+                    showRecommendations: true
+                };
+                
+                this.initGame();
+            }
+            
+            initGame() {
+                this.setupEventListeners();
+                this.createDeck();
+                this.updateUI();
+                this.initCharts();
+            }
+            
+            setupEventListeners() {
+                // 按钮事件
+                document.getElementById('startBtn').addEventListener('click', () => this.startGame());
+                document.getElementById('foldBtn').addEventListener('click', () => this.fold());
+                document.getElementById('checkBtn').addEventListener('click', () => this.check());
+                document.getElementById('callBtn').addEventListener('click', () => this.call());
+                document.getElementById('raiseBtn').addEventListener('click', () => this.showBetControls());
+                document.getElementById('betBtn').addEventListener('click', () => this.bet());
+                document.getElementById('betHalfBtn').addEventListener('click', () => this.setBetAmount('half'));
+                document.getElementById('betFullBtn').addEventListener('click', () => this.setBetAmount('full'));
+                
+                // 模态框事件
+                document.getElementById('rulesBtn').addEventListener('click', () => this.showRules());
+                document.getElementById('strategyBtn').addEventListener('click', () => this.showStrategy());
+                document.getElementById('settingsBtn').addEventListener('click', () => this.showSettings());
+                document.getElementById('closeRulesBtn').addEventListener('click', () => this.hideRules());
+                document.getElementById('closeStrategyBtn').addEventListener('click', () => this.hideStrategy());
+                document.getElementById('closeSettingsBtn').addEventListener('click', () => this.hideSettings());
+                document.getElementById('saveSettingsBtn').addEventListener('click', () => this.saveSettings());
+            }
+            
+            createDeck() {
+                const suits = ['hearts', 'diamonds', 'clubs', 'spades'];
+                const ranks = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+                this.deck = [];
+                
+                for (const suit of suits) {
+                    for (const rank of ranks) {
+                        this.deck.push({ suit, rank });
+                    }
+                }
+                
+                // 洗牌
+                for (let i = this.deck.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [this.deck[i], this.deck[j]] = [this.deck[j], this.deck[i]];
+                }
+            }
+            
+            startGame() {
+                this.gameStarted = true;
+                this.currentPhase = 'pre-flop';
+                this.pot = 0;
+                this.currentBet = 0;
+                
+                // 重置玩家
+                this.players = [];
+                this.players.push({
+                    name: '你',
+                    chips: this.settings.startingChips,
+                    cards: [],
+                    folded: false,
+                    currentBet: 0
+                });
+                
+                // 添加对手
+                for (let i = 0; i < this.settings.opponentCount; i++) {
+                    this.players.push({
+                        name: `对手${i + 1}`,
+                        chips: this.settings.startingChips,
+                        cards: [],
+                        folded: false,
+                        currentBet: 0
+                    });
+                }
+                
+                // 发牌
+                this.createDeck();
+                for (let i = 0; i < this.players.length; i++) {
+                    this.players[i].cards = [this.deck.pop(), this.deck.pop()];
+                }
+                
+                // 处理盲注
+                const blinds = this.settings.blindLevel.split('/').map(Number);
+                this.players[1].currentBet = blinds[0]; // 小盲
+                this.players[2].currentBet = blinds[1]; // 大盲
+                this.pot = blinds[0] + blinds[1];
+                
+                this.currentPlayer = 0; // 从按钮位开始
+                
+                this.updateUI();
+                this.enableButtons();
+                this.addGameHistory('游戏开始，盲注已下');
+            }
+            
+            dealCommunityCards() {
+                if (this.currentPhase === 'pre-flop') {
+                    // 翻牌
+                    this.communityCards = [this.deck.pop(), this.deck.pop(), this.deck.pop()];
+                    this.currentPhase = 'flop';
+                } else if (this.currentPhase === 'flop') {
+                    // 转牌
+                    this.communityCards.push(this.deck.pop());
+                    this.currentPhase = 'turn';
+                } else if (this.currentPhase === 'turn') {
+                    // 河牌
+                    this.communityCards.push(this.deck.pop());
+                    this.currentPhase = 'river';
+                }
+                
+                this.updateUI();
+                this.calculateProbabilities();
+                this.addGameHistory(`${this.getPhaseName()}发牌`);
+            }
+            
+            fold() {
+                this.players[0].folded = true;
+                this.disableButtons();
+                this.addGameHistory('你选择了弃牌');
+                this.nextPlayerAction();
+            }
+            
+            check() {
+                if (this.currentBet > this.players[0].currentBet) {
+                    this.addGameHistory('无法过牌，需要跟注或弃牌');
+                    return;
+                }
+                
+                this.addGameHistory('你选择了过牌');
+                this.nextPlayerAction();
+            }
+            
+            call() {
+                const amountToCall = this.currentBet - this.players[0].currentBet;
+                if (amountToCall > this.players[0].chips) {
+                    this.allIn();
+                    return;
+                }
+                
+                this.players[0].chips -= amountToCall;
+                this.players[0].currentBet += amountToCall;
+                this.pot += amountToCall;
+                
+                this.addGameHistory(`你跟注了 ${amountToCall}`);
+                this.nextPlayerAction();
+            }
+            
+            showBetControls() {
+                document.getElementById('betControls').classList.remove('hidden');
+            }
+            
+            setBetAmount(type) {
+                const input = document.getElementById('betAmount');
+                const minRaise = this.currentBet * 2 - this.players[0].currentBet;
+                
+                if (type === 'half') {
+                    input.value = Math.min(Math.floor(this.players[0].chips / 2), this.players[0].chips);
+                } else if (type === 'full') {
+                    input.value = this.players[0].chips;
+                }
+            }
+            
+            bet() {
+                const amount = parseInt(document.getElementById('betAmount').value);
+                const minRaise = this.currentBet * 2 - this.players[0].currentBet;
+                
+                if (isNaN(amount) || amount < minRaise || amount > this.players[0].chips) {
+                    this.addGameHistory(`无效的下注金额，最小加注为 ${minRaise}`);
+                    return;
+                }
+                
+                this.players[0].chips -= amount;
+                this.players[0].currentBet += amount;
+                this.pot += amount;
+                this.currentBet = this.players[0].currentBet;
+                
+                document.getElementById('betControls').classList.add('hidden');
+                this.addGameHistory(`你加注了 ${amount}`);
+                this.nextPlayerAction();
+            }
+            
+            allIn() {
+                const amount = this.players[0].chips;
+                this.players[0].chips = 0;
+                this.players[0].currentBet += amount;
+                this.pot += amount;
+                
+                if (this.players[0].currentBet > this.currentBet) {
+                    this.currentBet = this.players[0].currentBet;
+                }
+                
+                this.addGameHistory('你选择了全下');
+                this.nextPlayerAction();
+            }
+            
+            nextPlayerAction() {
+                // 检查是否所有玩家都已行动
+                const activePlayers = this.players.filter(p => !p.folded);
+                const allActed = activePlayers.every(p => p.currentBet === this.currentBet);
+                
+                if (allActed) {
+                    if (this.currentPhase === 'river') {
+                        this.showdown();
+                    } else {
+                        this.dealCommunityCards();
+                        this.resetBets();
+                        this.enableButtons();
+                    }
+                } else {
+                    // 对手行动
+                    setTimeout(() => this.opponentAction(), 1000);
+                }
+            }
+            
+            opponentAction() {
+                for (let i = 1; i < this.players.length; i++) {
+                    if (!this.players[i].folded && this.players[i].currentBet < this.currentBet) {
+                        const action = this.getOpponentAction(i);
+                        this.executeOpponentAction(i, action);
+                        break;
+                    }
+                }
+            }
+            
+            getOpponentAction(playerIndex) {
+                const player = this.players[playerIndex];
+                const amountToCall = this.currentBet - player.currentBet;
+                const potOdds = amountToCall / (this.pot + amountToCall);
+                
+                // 简单的AI逻辑
+                const random = Math.random();
+                
+                if (amountToCall === 0) {
+                    // 可以过牌
+                    return random < 0.7 ? 'check' : 'bet';
+                } else if (amountToCall > player.chips) {
+                    // 只能全下或弃牌
+                    return random < 0.3 ? 'all-in' : 'fold';
+                } else {
+                    // 可以跟注、加注或弃牌
+                    if (random < 0.4) {
+                        return 'fold';
+                    } else if (random < 0.8) {
+                        return 'call';
+                    } else {
+                        return 'raise';
+                    }
+                }
+            }
+            
+            executeOpponentAction(playerIndex, action) {
+                const player = this.players[playerIndex];
+                const amountToCall = this.currentBet - player.currentBet;
+                
+                switch (action) {
+                    case 'fold':
+                        player.folded = true;
+                        this.addGameHistory(`${player.name}选择了弃牌`);
+                        break;
+                        
+                    case 'check':
+                        this.addGameHistory(`${player.name}选择了过牌`);
+                        break;
+                        
+                    case 'call':
+                        if (amountToCall > player.chips) {
+                            this.executeOpponentAction(playerIndex, 'all-in');
+                            return;
+                        }
+                        player.chips -= amountToCall;
+                        player.currentBet += amountToCall;
+                        this.pot += amountToCall;
+                        this.addGameHistory(`${player.name}跟注了 ${amountToCall}`);
+                        break;
+                        
+                    case 'raise':
+                        const raiseAmount = Math.min(
+                            amountToCall * 2,
+                            player.chips
+                        );
+                        player.chips -= raiseAmount;
+                        player.currentBet += raiseAmount;
+                        this.pot += raiseAmount;
+                        this.currentBet = player.currentBet;
+                        this.addGameHistory(`${player.name}加注了 ${raiseAmount}`);
+                        break;
+                        
+                    case 'all-in':
+                        const allInAmount = player.chips;
+                        player.chips = 0;
+                        player.currentBet += allInAmount;
+                        this.pot += allInAmount;
+                        if (player.currentBet > this.currentBet) {
+                            this.currentBet = player.currentBet;
+                        }
+                        this.addGameHistory(`${player.name}选择了全下`);
+                        break;
+                }
+                
+                this.updateUI();
+                this.nextPlayerAction();
+            }
+            
+            resetBets() {
+                this.currentBet = 0;
+                this.players.forEach(player => {
+                    player.currentBet = 0;
+                });
+            }
+            
+            showdown() {
+                // 计算获胜者
+                const activePlayers = this.players.filter(p => !p.folded);
+                let winner = activePlayers[0];
+                let bestHand = this.evaluateHand(winner.cards, this.communityCards);
+                
+                for (let i = 1; i < activePlayers.length; i++) {
+                    const currentHand = this.evaluateHand(activePlayers[i].cards, this.communityCards);
+                    if (this.compareHands(currentHand, bestHand) > 0) {
+                        winner = activePlayers[i];
+                        bestHand = currentHand;
+                    }
+                }
+                
+                // 分配底池
+                winner.chips += this.pot;
+                
+                this.addGameHistory(`摊牌！${winner.name}获胜，赢得了 ${this.pot} 筹码`);
+                this.addGameHistory(`${winner.name}的手牌: ${this.formatCards(winner.cards)}`);
+                this.addGameHistory(`公共牌: ${this.formatCards(this.communityCards)}`);
+                this.addGameHistory(`获胜牌型: ${this.getHandRankName(bestHand.rank)}`);
+                
+                this.disableButtons();
+                setTimeout(() => this.endGame(), 3000);
+            }
+            
+            endGame() {
+                this.gameStarted = false;
+                this.communityCards = [];
+                this.currentPhase = 'pre-flop';
+                
+                document.getElementById('startBtn').classList.remove('hidden');
+                this.updateUI();
+                this.addGameHistory('本局结束，点击开始新游戏');
+            }
+            
+            evaluateHand(holeCards, communityCards) {
+                // 简化的牌型评估逻辑
+                const allCards = [...holeCards, ...communityCards];
+                const ranks = allCards.map(card => this.getRankValue(card.rank));
+                const suits = allCards.map(card => card.suit);
+                
+                // 检查同花
+                const isFlush = suits.every(suit => suit === suits[0]);
+                
+                // 检查顺子
+                const sortedRanks = [...new Set(ranks)].sort((a, b) => a - b);
+                const isStraight = sortedRanks.length >= 5 && 
+                    sortedRanks.slice(-5).every((rank, i, arr) => i === 0 || rank === arr[i-1] + 1);
+                
+                // 检查对子、三条、四条等
+                const rankCounts = {};
+                ranks.forEach(rank => {
+                    rankCounts[rank] = (rankCounts[rank] || 0) + 1;
+                });
+                
+                const counts = Object.values(rankCounts).sort((a, b) => b - a);
+                const uniqueRanks = Object.keys(rankCounts).map(Number).sort((a, b) => b - a);
+                
+                // 确定牌型
+                let rank = 0;
+                let kickers = [];
+                
+                if (isStraight && isFlush && sortedRanks[sortedRanks.length - 1] === 14) {
+                    rank = 10; // 皇家同花顺
+                } else if (isStraight && isFlush) {
+                    rank = 9; // 同花顺
+                    kickers = [sortedRanks[sortedRanks.length - 1]];
+                } else if (counts[0] === 4) {
+                    rank = 8; // 四条
+                    kickers = [uniqueRanks[0], uniqueRanks.find(r => r !== uniqueRanks[0])];
+                } else if (counts[0] === 3 && counts[1] === 2) {
+                    rank = 7; // 葫芦
+                    kickers = [uniqueRanks[0], uniqueRanks[1]];
+                } else if (isFlush) {
+                    rank = 6; // 同花
+                    kickers = sortedRanks.slice(-5);
+                } else if (isStraight) {
+                    rank = 5; // 顺子
+                    kickers = [sortedRanks[sortedRanks.length - 1]];
+                } else if (counts[0] === 3) {
+                    rank = 4; // 三条
+                    kickers = [uniqueRanks[0], ...uniqueRanks.slice(1, 3)];
+                } else if (counts[0] === 2 && counts[1] === 2) {
+                    rank = 3; // 两对
+                    kickers = [uniqueRanks[0], uniqueRanks[1], uniqueRanks[2]];
+                } else if (counts[0] === 2) {
+                    rank = 2; // 一对
+                    kickers = [uniqueRanks[0], ...uniqueRanks.slice(1, 4)];
+                } else {
+                    rank = 1; // 高牌
+                    kickers = sortedRanks.slice(-5);
+                }
+                
+                return { rank, kickers };
+            }
+            
+            getRankValue(rank) {
+                const values = {
+                    '2': 2, '3': 3, '4': 4, '5': 5, '6': 6, '7': 7, '8': 8, '9': 9, '10': 10,
+                    'J': 11, 'Q': 12, 'K': 13, 'A': 14
+                };
+                return values[rank] || 0;
+            }
+            
+            getHandRankName(rank) {
+                const names = [
+                    '无', '高牌', '一对', '两对', '三条', '顺子', '同花', 
+                    '葫芦', '四条', '同花顺', '皇家同花顺'
+                ];
+                return names[rank] || '无';
+            }
+            
+            compareHands(hand1, hand2) {
+                if (hand1.rank > hand2.rank) return 1;
+                if (hand1.rank < hand2.rank) return -1;
+                
+                for (let i = 0; i < Math.min(hand1.kickers.length, hand2.kickers.length); i++) {
+                    if (hand1.kickers[i] > hand2.kickers[i]) return 1;
+                    if (hand1.kickers[i] < hand2.kickers[i]) return -1;
+                }
+                
+                return 0;
+            }
+            
+            calculateProbabilities() {
+                if (!this.gameStarted || !this.settings.autoCalculate) return;
+                
+                // 简化的概率计算
+                const playerHand = this.evaluateHand(this.players[0].cards, this.communityCards);
+                let winProbability = 50; // 默认50%
+                
+                // 根据当前牌面调整概率
+                if (this.currentPhase === 'flop') {
+                    winProbability = this.calculateFlopProbability();
+                } else if (this.currentPhase === 'turn') {
+                    winProbability = this.calculateTurnProbability();
+                } else if (this.currentPhase === 'river') {
+                    winProbability = this.calculateRiverProbability();
+                }
+                
+                document.getElementById('winProbability').textContent = `${winProbability}%`;
+                document.getElementById('hitProbability').textContent = `${winProbability}%`;
+                document.getElementById('hitProgress').style.width = `${winProbability}%`;
+                
+                // 推荐行动
+                this.updateRecommendation(winProbability);
+            }
+            
+            calculateFlopProbability() {
+                // 简化的翻牌概率计算
+                const playerHand = this.evaluateHand(this.players[0].cards, this.communityCards);
+                switch (playerHand.rank) {
+                    case 10: return 95; // 皇家同花顺
+                    case 9: return 90;  // 同花顺
+                    case 8: return 85;  // 四条
+                    case 7: return 80;  // 葫芦
+                    case 6: return 70;  // 同花
+                    case 5: return 65;  // 顺子
+                    case 4: return 60;  // 三条
+                    case 3: return 55;  // 两对
+                    case 2: return 50;  // 一对
+                    default: return 40; // 高牌
+                }
+            }
+            
+            calculateTurnProbability() {
+                // 简化的转牌概率计算
+                const playerHand = this.evaluateHand(this.players[0].cards, this.communityCards);
+                return this.calculateFlopProbability() - 5; // 稍微降低概率
+            }
+            
+            calculateRiverProbability() {
+                // 河牌概率就是100%（已经成牌）
+                return 100;
+            }
+            
+            updateRecommendation(winProbability) {
+                if (!this.settings.showRecommendations) return;
+                
+                let recommendation = '等待行动';
+                if (winProbability > 80) {
+                    recommendation = '强烈推荐下注';
+                } else if (winProbability > 60) {
+                    recommendation = '推荐下注';
+                } else if (winProbability > 40) {
+                    recommendation = '考虑跟注';
+                } else {
+                    recommendation = '考虑弃牌';
+                }
+                
+                document.getElementById('recommendedAction').textContent = recommendation;
+            }
+            
+            enableButtons() {
+                const buttons = ['foldBtn', 'checkBtn', 'callBtn', 'raiseBtn'];
+                buttons.forEach(id => {
+                    document.getElementById(id).disabled = false;
+                });
+            }
+            
+            disableButtons() {
+                const buttons = ['foldBtn', 'checkBtn', 'callBtn', 'raiseBtn'];
+                buttons.forEach(id => {
+                    document.getElementById(id).disabled = true;
+                });
+                document.getElementById('betControls').classList.add('hidden');
+            }
+            
+            updateUI() {
+                // 更新玩家信息
+                document.getElementById('playerChips').textContent = this.players[0].chips.toLocaleString();
+                document.getElementById('currentBet').textContent = this.players[0].currentBet.toLocaleString();
+                document.getElementById('potAmount').textContent = this.pot.toLocaleString();
+                
+                // 更新游戏阶段
+                const phaseNames = {
+                    'pre-flop': '底牌前',
+                    'flop': '翻牌',
+                    'turn': '转牌',
+                    'river': '河牌'
+                };
+                document.getElementById('gamePhase').textContent = `游戏阶段: ${phaseNames[this.currentPhase] || '准备阶段'}`;
+                
+                // 更新玩家手牌
+                this.updatePlayerCards();
+                
+                // 更新公共牌
+                this.updateCommunityCards();
+                
+                // 更新底池筹码
+                this.updatePotChips();
+                
+                // 更新对手状态
+                this.updateOpponentStatus();
+                
+                // 更新牌型分析
+                this.updateHandAnalysis();
+            }
+            
+            updatePlayerCards() {
+                const container = document.getElementById('playerCards');
+                container.innerHTML = '';
+                
+                if (this.gameStarted && this.players[0].cards.length > 0) {
+                    this.players[0].cards.forEach(card => {
+                        const cardElement = this.createCardElement(card);
+                        container.appendChild(cardElement);
+                    });
+                    
+                    // 更新牌型信息
+                    const handRank = this.evaluateHand(this.players[0].cards, this.communityCards);
+                    document.getElementById('playerHandRank').textContent = `牌型: ${this.getHandRankName(handRank.rank)}`;
+                } else {
+                    for (let i = 0; i < 2; i++) {
+                        const cardElement = document.createElement('div');
+                        cardElement.className = 'w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm';
+                        cardElement.textContent = '等待发牌';
+                        container.appendChild(cardElement);
+                    }
+                }
+            }
+            
+            updateCommunityCards() {
+                const container = document.getElementById('communityCards');
+                container.innerHTML = '';
+                
+                const cardCount = this.communityCards.length;
+                const totalCards = 5;
+                
+                for (let i = 0; i < totalCards; i++) {
+                    if (i < cardCount) {
+                        const cardElement = this.createCardElement(this.communityCards[i]);
+                        container.appendChild(cardElement);
+                    } else {
+                        const cardElement = document.createElement('div');
+                        cardElement.className = 'w-16 h-24 bg-gray-600 rounded-lg flex items-center justify-center text-white text-sm';
+                        
+                        if (this.currentPhase === 'pre-flop') {
+                            cardElement.textContent = '等待翻牌';
+                        } else if (this.currentPhase === 'flop' && i >= 3) {
+                            cardElement.textContent = '等待转牌';
+                        } else if (this.currentPhase === 'turn' && i >= 4) {
+                            cardElement.textContent = '等待河牌';
+                        } else {
+                            cardElement.textContent = '等待发牌';
+                        }
+                        
+                        container.appendChild(cardElement);
+                    }
+                }
+            }
+            
+            createCardElement(card) {
+                const cardElement = document.createElement('div');
+                const suitColor = card.suit === 'hearts' || card.suit === 'diamonds' ? 'text-red-600' : 'text-black';
+                const suitIcon = this.getSuitIcon(card.suit);
+                
+                cardElement.className = `w-16 h-24 bg-white rounded-lg shadow-lg flex flex-col items-center justify-center card-hover cursor-pointer`;
+                cardElement.innerHTML = `
+                    <div class="text-xs font-bold ${suitColor}">${card.rank}</div>
+                    <div class="text-lg ${suitColor}">${suitIcon}</div>
+                `;
+                
+                return cardElement;
+            }
+            
+            getSuitIcon(suit) {
+                const icons = {
+                    'hearts': '♥',
+                    'diamonds': '♦',
+                    'clubs': '♣',
+                    'spades': '♠'
+                };
+                return icons[suit] || '?';
+            }
+            
+            updatePotChips() {
+                const container = document.getElementById('potChips');
+                container.innerHTML = '';
+                
+                if (this.pot > 0) {
+                    const chipColors = ['red', 'blue', 'green', 'yellow', 'black'];
+                    const chipValues = [1, 5, 10, 25, 100];
+                    let remainingPot = this.pot;
+                    
+                    for (let i = chipValues.length - 1; i >= 0 && remainingPot > 0; i--) {
+                        const value = chipValues[i];
+                        const count = Math.min(Math.floor(remainingPot / value), 5); // 最多显示5个筹码
+                        if (count > 0) {
+                            for (let j = 0; j < count; j++) {
+                                const chip = document.createElement('div');
+                                chip.className = `w-4 h-4 rounded-full bg-${chipColors[i]} inline-block mx-0.5`;
+                                container.appendChild(chip);
+                            }
+                            remainingPot -= count * value;
+                        }
+                    }
+                }
+            }
+            
+            updateOpponentStatus() {
+                for (let i = 1; i <= this.settings.opponentCount; i++) {
+                    if (this.players[i]) {
+                        const statusElement = document.getElementById(`opponent${i}Status`);
+                        if (this.players[i].folded) {
+                            statusElement.textContent = '已弃牌';
+                        } else if (this.players[i].currentBet === this.currentBet) {
+                            statusElement.textContent = '已行动';
+                        } else {
+                            statusElement.textContent = '等待行动';
+                        }
+                    }
+                }
+            }
+            
+            updateHandAnalysis() {
+                // 更新牌型分析图表
+                this.updateHandRankChart();
+            }
+            
+            initCharts() {
+                const ctx = document.getElementById('handRankChart').getContext('2d');
+                this.handRankChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['高牌', '一对', '两对', '三条', '顺子', '同花', '葫芦', '四条', '同花顺', '皇家同花顺'],
+                        datasets: [{
+                            data: [10, 10, 10, 10, 10, 10, 10, 10, 10, 10],
+                            backgroundColor: [
+                                '#f3f4f6', '#e5e7eb', '#d1d5db', '#9ca3af',
+                                '#6b7280', '#4b5563', '#374151', '#1f2937',
+                                '#111827', '#030712'
+                            ]
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'right',
+                                labels: {
+                                    boxWidth: 12,
+                                    padding: 15,
+                                    font: {
+                                        size: 10
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+            
+            updateHandRankChart() {
+                if (!this.gameStarted || !this.handRankChart) return;
+                
+                // 简化的概率分布
+                const probabilities = [50, 20, 10, 8, 5, 4, 2, 1, 0, 0];
+                
+                this.handRankChart.data.datasets[0].data = probabilities;
+                this.handRankChart.update();
+            }
+            
+            addGameHistory(message) {
+                const container = document.getElementById('gameHistory');
+                const historyItem = document.createElement('div');
+                historyItem.className = 'flex items-center space-x-2 p-2 border-b border-gray-100 slide-in';
+                historyItem.innerHTML = `
+                    <div class="w-2 h-2 bg-blue-500 rounded-full"></div>
+                    <div class="text-sm text-gray-700">${new Date().toLocaleTimeString()}: ${message}</div>
+                `;
+                
+                if (container.innerHTML.includes('暂无游戏记录')) {
+                    container.innerHTML = '';
+                }
+                
+                container.appendChild(historyItem);
+                container.scrollTop = container.scrollHeight;
+            }
+            
+            getPhaseName() {
+                const names = {
+                    'pre-flop': '翻牌',
+                    'flop': '转牌',
+                    'turn': '河牌'
+                };
+                return names[this.currentPhase] || '翻牌';
+            }
+            
+            formatCards(cards) {
+                return cards.map(card => `${card.rank}${this.getSuitSymbol(card.suit)}`).join(', ');
+            }
+            
+            getSuitSymbol(suit) {
+                const symbols = {
+                    'hearts': '♥',
+                    'diamonds': '♦',
+                    'clubs': '♣',
+                    'spades': '♠'
+                };
+                return symbols[suit] || '?';
+            }
+            
+            // 模态框控制
+            showRules() {
+                document.getElementById('rulesModal').classList.remove('hidden');
+            }
+            
+            hideRules() {
+                document.getElementById('rulesModal').classList.add('hidden');
+            }
+            
+            showStrategy() {
+                document.getElementById('strategyModal').classList.remove('hidden');
+            }
+            
+            hideStrategy() {
+                document.getElementById('strategyModal').classList.add('hidden');
+            }
+            
+            showSettings() {
+                document.getElementById('settingsModal').classList.remove('hidden');
+            }
+            
+            hideSettings() {
+                document.getElementById('settingsModal').classList.add('hidden');
+            }
+            
+            saveSettings() {
+                this.settings.opponentCount = parseInt(document.getElementById('opponentCount').value);
+                this.settings.startingChips = parseInt(document.getElementById('startingChips').value);
+                this.settings.blindLevel = document.getElementById('blindLevel').value;
+                this.settings.soundEnabled = document.getElementById('soundEnabled').checked;
+                this.settings.autoCalculate = document.getElementById('autoCalculate').checked;
+                this.settings.showRecommendations = document.getElementById('showRecommendations').checked;
+                
+                this.hideSettings();
+                this.addGameHistory('游戏设置已更新');
+            }
+        }
+        
+        // 初始化游戏
+        const game = new TexasHoldemGame();
+    </script>
+</body>
+</html>
+
+
